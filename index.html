@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPACE PONG - TOURNAMENT SYSTEM</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        :root {
+            --main-cyan: #5df2ff;
+            --bg-space: #05051a;
+            --accent-red: #ff4d4d;
+        }
+
+        * { box-sizing: border-box; }
+
+        body, html {
+            margin: 0; padding: 0;
+            width: 100%; height: 100%;
+            background-color: var(--bg-space);
+            font-family: 'Press Start 2P', cursive;
+            color: #fff;
+            display: flex; 
+            justify-content: center; 
+            align-items: flex-start;
+            overflow: hidden;
+        }
+
+        #stars-container {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .star { position: absolute; background: white; border-radius: 50%; }
+
+        #ui-layer {
+            position: relative;
+            z-index: 10;
+            text-align: center;
+            width: 100%;
+            max-width: 800px;
+            padding-top: 20px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            font-size: 32px;
+            margin-bottom: 15px;
+            text-shadow: 4px 4px 0px #1a3a6a;
+            color: var(--main-cyan);
+        }
+
+        /* --- MENÚ INICIAL --- */
+        .custom-section {
+            background: rgba(255, 255, 255, 0.08);
+            padding: 15px;
+            border-radius: 15px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            margin-bottom: 15px;
+            width: 90%;
+            max-width: 500px;
+        }
+
+        input {
+            background: #000;
+            border: 2px solid var(--main-cyan);
+            padding: 10px;
+            color: #fff;
+            font-family: 'Press Start 2P';
+            text-align: center;
+            font-size: 14px;
+            width: 80%;
+            margin-bottom: 15px;
+            outline: none;
+        }
+
+        .color-grid {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .c-dot {
+            width: 25px;
+            height: 25px;
+            border: 2px solid transparent;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        .c-dot.active { border-color: white; box-shadow: 0 0 10px currentColor; }
+
+        .menu-options {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 15px;
+        }
+
+        .option {
+            cursor: pointer;
+            font-size: 12px;
+            padding: 10px;
+            border: 1px solid transparent;
+            opacity: 0.6;
+        }
+        .option.selected { opacity: 1; border-bottom: 2px solid #fff; transform: scale(1.1); }
+
+        .press-start-btn {
+            background: var(--main-cyan);
+            color: #000;
+            padding: 15px 30px;
+            font-family: 'Press Start 2P';
+            font-size: 18px;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #1a8a9a;
+            margin-top: 10px;
+        }
+
+        /* --- PANTALLA DE TORNEO (TABLA Y PARTIDOS) --- */
+        #tournament-screen {
+            display: none;
+            width: 90%;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 20px;
+            width: 100%;
+        }
+
+        .card {
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid var(--main-cyan);
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .card h2 { font-size: 14px; margin-bottom: 15px; color: var(--main-cyan); }
+
+        table { width: 100%; font-size: 10px; border-collapse: collapse; }
+        th { text-align: left; padding-bottom: 10px; color: #888; }
+        td { padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+
+        .match-item {
+            font-size: 10px;
+            margin-bottom: 10px;
+            padding: 8px;
+            background: rgba(255,255,255,0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .match-item.next { border: 1px solid gold; background: rgba(255, 215, 0, 0.1); }
+
+        /* --- JUEGO --- */
+        #game-stage {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+        }
+
+        canvas {
+            border: 4px solid #fff;
+            background: #000;
+            max-width: 95vw;
+            max-height: 60vh;
+        }
+
+        .hud {
+            width: 800px;
+            max-width: 95vw;
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            font-size: 12px;
+        }
+
+        .hidden { display: none !important; }
+        .blink { animation: blink-anim 1s infinite; }
+        @keyframes blink-anim { 50% { opacity: 0.5; } }
+    </style>
+</head>
+<body>
+
+<div id="stars-container"></div>
+
+<div id="ui-layer">
+    <!-- MENÚ PRINCIPAL -->
+    <div id="main-menu">
+        <h1>PONG GALAXY</h1>
+        
+        <div class="custom-section">
+            <span style="font-size: 10px; color: #888; display: block; margin-bottom: 10px;">CONFIGURACIÓN PILOTO</span>
+            <input type="text" id="player-name" maxlength="10" placeholder="NOMBRE" value="ACE">
+            <div class="color-grid">
+                <div class="c-dot active" data-color="#5df2ff" style="background: #5df2ff;"></div>
+                <div class="c-dot" data-color="#ff5de2" style="background: #ff5de2;"></div>
+                <div class="c-dot" data-color="#5dff7a" style="background: #5dff7a;"></div>
+                <div class="c-dot" data-color="#ffcc5d" style="background: #ffcc5d;"></div>
+                <div class="c-dot" data-color="#ff4d4d" style="background: #ff4d4d;"></div>
+            </div>
+        </div>
+
+        <div class="menu-options">
+            <div class="option selected" id="opt-1" onclick="setMode(1)">PARTIDA RÁPIDA</div>
+            <div class="option" id="opt-2" onclick="setMode(2)">TORNEO GALÁCTICO</div>
+        </div>
+
+        <button class="press-start-btn blink" onclick="handleStart()">PRESS START</button>
+    </div>
+
+    <!-- PANTALLA DE TORNEO -->
+    <div id="tournament-screen">
+        <h2 id="tourney-title">TORNEO DE SECTOR</h2>
+        <div class="grid-container">
+            <div class="card">
+                <h2>CLASIFICACIÓN</h2>
+                <table id="leaderboard">
+                    <thead><tr><th>POS</th><th>PILOTO</th><th>PTS</th></tr></thead>
+                    <tbody id="leaderboard-body"></tbody>
+                </table>
+            </div>
+            <div class="card">
+                <h2>PRÓXIMOS PARTIDOS</h2>
+                <div id="matches-list"></div>
+            </div>
+        </div>
+        <button class="press-start-btn" onclick="startMatch()">INICIAR COMBATE</button>
+    </div>
+
+    <!-- ESCENA DE JUEGO -->
+    <div id="game-stage">
+        <div class="hud">
+            <div id="hud-p1">P1: 0</div>
+            <div id="hud-p2">IA: 0</div>
+        </div>
+        <canvas id="gameCanvas"></canvas>
+        <p style="font-size: 10px; margin-top: 10px; color: #888;">W/S: MOVER • ESC: ABANDONAR</p>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = 800;
+    canvas.height = 400;
+
+    let p1Color = "#5df2ff";
+    let gameMode = 1; 
+    let isPlaying = false;
+    let currentOpponent = { name: "IA-77", pts: 0 };
+    
+    // Nombres de IA
+    const aiNames = ["XENON-9", "ORION", "Z-BORG", "NEBULA", "VOID", "NOVA", "QUASAR"];
+    
+    // Datos del Torneo
+    let tournamentData = {
+        players: [],
+        matches: [],
+        currentMatchIdx: 0
+    };
+
+    // Estrellas de fondo
+    function createStars() {
+        const container = document.getElementById('stars-container');
+        for(let i=0; i<100; i++) {
+            const star = document.createElement('div');
+            star.className = 'star';
+            let size = Math.random() * 2;
+            star.style.width = size + 'px';
+            star.style.height = size + 'px';
+            star.style.left = Math.random() * 100 + 'vw';
+            star.style.top = Math.random() * 100 + 'vh';
+            container.appendChild(star);
+        }
+    }
+    createStars();
+
+    // UI Logic
+    function setMode(m) {
+        gameMode = m;
+        document.getElementById('opt-1').classList.toggle('selected', m === 1);
+        document.getElementById('opt-2').classList.toggle('selected', m === 2);
+    }
+
+    document.querySelectorAll('.c-dot').forEach(dot => {
+        dot.onclick = function() {
+            document.querySelector('.c-dot.active').classList.remove('active');
+            this.classList.add('active');
+            p1Color = this.dataset.color;
+            document.documentElement.style.setProperty('--main-cyan', p1Color);
+        }
+    });
+
+    function handleStart() {
+        if (gameMode === 1) {
+            currentOpponent = { name: aiNames[Math.floor(Math.random()*aiNames.length)], pts: 0 };
+            initGame();
+        } else {
+            initTournament();
+        }
+    }
+
+    function initTournament() {
+        const pName = document.getElementById('player-name').value || "ACE";
+        document.getElementById('main-menu').classList.add('hidden');
+        document.getElementById('tournament-screen').style.display = 'flex';
+        
+        // Crear participantes
+        tournamentData.players = [
+            { name: pName.toUpperCase(), pts: 0, isPlayer: true },
+            { name: "NOVA", pts: 0 },
+            { name: "XENON-9", pts: 0 },
+            { name: "ORION", pts: 0 },
+            { name: "VOID", pts: 0 }
+        ];
+
+        // Crear calendario simple
+        tournamentData.matches = [
+            { p1: pName.toUpperCase(), p2: "NOVA" },
+            { p1: "XENON-9", p2: "ORION" },
+            { p1: pName.toUpperCase(), p2: "VOID" },
+            { p1: "NOVA", p2: "XENON-9" }
+        ];
+        
+        updateTournamentUI();
+    }
+
+    function updateTournamentUI() {
+        // Tabla
+        const body = document.getElementById('leaderboard-body');
+        body.innerHTML = "";
+        const sorted = [...tournamentData.players].sort((a,b) => b.pts - a.pts);
+        sorted.forEach((p, i) => {
+            body.innerHTML += `<tr style="${p.isPlayer ? 'color:gold' : ''}">
+                <td>${i+1}</td><td>${p.name}</td><td>${p.pts}</td>
+            </tr>`;
+        });
+
+        // Partidos
+        const list = document.getElementById('matches-list');
+        list.innerHTML = "";
+        tournamentData.matches.forEach((m, i) => {
+            const isNext = i === tournamentData.currentMatchIdx;
+            const isDone = i < tournamentData.currentMatchIdx;
+            list.innerHTML += `
+                <div class="match-item ${isNext ? 'next' : ''}" style="${isDone ? 'opacity:0.3' : ''}">
+                    <span>${m.p1}</span>
+                    <span style="color:var(--main-cyan)">VS</span>
+                    <span>${m.p2}</span>
+                </div>`;
+        });
+    }
+
+    function startMatch() {
+        const match = tournamentData.matches[tournamentData.currentMatchIdx];
+        currentOpponent = { name: match.p2, pts: 0 };
+        initGame();
+    }
+
+    function initGame() {
+        document.getElementById('main-menu').classList.add('hidden');
+        document.getElementById('tournament-screen').style.display = 'none';
+        document.getElementById('game-stage').style.display = 'flex';
+        
+        p1.score = 0;
+        p2.score = 0;
+        isPlaying = true;
+        resetBall();
+        updateHUD();
+    }
+
+    // GAME ENGINE
+    const ball = { x: 400, y: 200, r: 8, vx: 6, vy: 6 };
+    const p1 = { x: 15, y: 160, w: 12, h: 80, score: 0 };
+    const p2 = { x: 773, y: 160, w: 12, h: 80, score: 0 };
+
+    function resetBall() {
+        ball.x = canvas.width/2;
+        ball.y = canvas.height/2;
+        ball.vx = (Math.random() > 0.5 ? 1 : -1) * 6;
+        ball.vy = (Math.random() - 0.5) * 8;
+    }
+
+    let keys = {};
+    window.onkeydown = (e) => keys[e.key.toLowerCase()] = true;
+    window.onkeyup = (e) => keys[e.key.toLowerCase()] = false;
+
+    function updateHUD() {
+        const name = document.getElementById('player-name').value || "ACE";
+        document.getElementById('hud-p1').innerText = `${name.toUpperCase()}: ${p1.score}`;
+        document.getElementById('hud-p2').innerText = `${currentOpponent.name}: ${p2.score}`;
+        document.getElementById('hud-p1').style.color = p1Color;
+    }
+
+    function update() {
+        if(!isPlaying) return;
+
+        if(keys['w'] && p1.y > 0) p1.y -= 8;
+        if(keys['s'] && p1.y < canvas.height - p1.h) p1.y += 8;
+
+        // IA mejorada según nombre
+        let targetY = ball.y - p2.h/2;
+        p2.y += (targetY - p2.y) * 0.1;
+
+        ball.x += ball.vx;
+        ball.y += ball.vy;
+
+        if(ball.y - ball.r < 0 || ball.y + ball.r > canvas.height) ball.vy *= -1;
+
+        if(ball.vx < 0 && ball.x - ball.r < p1.x + p1.w && ball.y > p1.y && ball.y < p1.y + p1.h) {
+            ball.vx *= -1.05;
+            ball.vy += (ball.y - (p1.y + p1.h/2)) * 0.2;
+        }
+        if(ball.vx > 0 && ball.x + ball.r > p2.x && ball.y > p2.y && ball.y < p2.y + p2.h) {
+            ball.vx *= -1.05;
+            ball.vy += (ball.y - (p2.y + p2.h/2)) * 0.2;
+        }
+
+        if(ball.x < 0 || ball.x > canvas.width) {
+            if(ball.x < 0) p2.score++; else p1.score++;
+            updateHUD();
+            
+            if(p1.score >= 5 || p2.score >= 5) {
+                endMatch();
+            } else {
+                resetBall();
+            }
+        }
+    }
+
+    function endMatch() {
+        isPlaying = false;
+        if(gameMode === 2) {
+            // Dar puntos si ganas
+            if(p1.score > p2.score) {
+                tournamentData.players.find(p => p.isPlayer).pts += 3;
+            } else {
+                tournamentData.players.find(p => p.name === currentOpponent.name).pts += 3;
+            }
+            tournamentData.currentMatchIdx++;
+            
+            // Simular otros partidos si hay
+            if(tournamentData.currentMatchIdx < tournamentData.matches.length) {
+                setTimeout(() => {
+                    document.getElementById('game-stage').style.display = 'none';
+                    document.getElementById('tournament-screen').style.display = 'flex';
+                    updateTournamentUI();
+                }, 2000);
+            } else {
+                alert("TORNEO FINALIZADO");
+                location.reload();
+            }
+        } else {
+            setTimeout(() => location.reload(), 2000);
+        }
+    }
+
+    function draw() {
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0,0,canvas.width, canvas.height);
+
+        ctx.fillStyle = p1Color;
+        ctx.fillRect(p1.x, p1.y, p1.w, p1.h);
+
+        ctx.fillStyle = varColor('--accent-red');
+        ctx.fillRect(p2.x, p2.y, p2.w, p2.h);
+
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2);
+        ctx.fill();
+    }
+
+    function varColor(name) { return getComputedStyle(document.documentElement).getPropertyValue(name); }
+
+    function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+    }
+    loop();
+</script>
+</body>
+</html>
